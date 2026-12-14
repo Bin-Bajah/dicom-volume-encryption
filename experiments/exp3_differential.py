@@ -1,8 +1,9 @@
-﻿import sys, os, secrets, time, warnings
+import sys, os, secrets, time, warnings
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 warnings.filterwarnings("ignore")
 NPCR_MIN, UACI_LO, UACI_HI = 99.9972, 33.2436, 33.4241
@@ -11,7 +12,7 @@ def e3_one(pid):
     from src.dicom_io import load_dicom_series, extract_raw_pixels
     from src.encryption import encrypt_volume
     ds = load_dicom_series(str(ROOT / "data" / "selected" / pid)); vol = extract_raw_pixels(ds); S, H, W = vol.shape
-    K, N = secrets.token_bytes(32), secrets.token_bytes(16)
+    K, N = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E3", pid, "same key+nonce on purpose", K, N)
     c0 = encrypt_volume(vol, K, N)[0]; out = []
     for name, pos in (("first_pixel", (0, 0, 0)), ("centre_pixel_middle_slice", (S // 2, H // 2, W // 2)), ("last_pixel", (S - 1, H - 1, W - 1))):
         v2 = vol.copy(); v2[pos] ^= 1; assert (v2 != vol).sum() == 1

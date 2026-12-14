@@ -332,11 +332,18 @@ def page_comparison():
             st.dataframe(d.groupby("dataset")[c].mean().T.rename(columns={"A": "CT (A)", "B": "MRI (B)"}).round(4), use_container_width=True)
             note("Dataset C: 4 middle slices per volume, resized 512 to 256, scaled to uint8. Ideals: entropy 8, NPCR 99.6094%, UACI 33.4635% (acceptance 33.2824-33.6447%), chi-square critical value 293.25.")
     with t[2]:
-        st.markdown("Enter only values verified in the source table, with table and page.")
-        base = pd.DataFrame({"Study": ["Kavana et al. (2026)", "Wu & Wang (2025)", "Belazi et al. (2019)", "Talhaoui et al. (2025)", "Husamuldeen et al. (2025)"], "Entropy": [None] * 5, "NPCR %": [None] * 5, "UACI %": [None] * 5, "Time (s)": [None] * 5, "Key space": [""] * 5, "Source (table, page)": [""] * 5})
-        ed = st.data_editor(base, hide_index=True, num_rows="fixed", use_container_width=True)
-        st.download_button("Download table (CSV)", ed.to_csv(index=False).encode(), "e8_compare.csv", "text/csv")
-        st.warning("Pending: these values have not yet been verified against the source papers.")
+        st.markdown("Values copied from the tables of each study, with the table and page. A range is the lowest and highest value over the images the study reports.")
+        rows = [
+            ["Kavana et al. (2026)", "7.9989", "99.6089", "33.4598", "1.8107", "> 2^128", "Table 7 (Proposed System), p. 11", "Same values as the X-ray 512x512 rows of Tables 2, 3 and 6. Dataset and implementation not named. Time equals the Husamuldeen et al. 512x512 time."],
+            ["Wu & Wang (2025)", "7.9968-7.9976", "99.6002-99.6358", "33.4185-33.5656", "not read (layout of Table 3 unclear)", "2^256", "Tables 7 and 4, pp. 20 and 17; Sec. 5.2, p. 16", "Three 256x256x3 images, ILG-IES. NPCR and UACI are from the key sensitivity test (Table 4)."],
+            ["Belazi et al. (2019)", "7.999324", "99.617340", "33.475593", "not reported in seconds (O(124MN))", ">= 2^716", "Tables 5 and 7, pp. 36674 and 36676; Sec. IV-A, p. 36672; Table 13, p. 36678", "Mean over the test images, 512x512. The conclusion (p. 36679) gives 99.6179, 33.4784 and 7.9993."],
+            ["Talhaoui et al. (2025)", "7.9989-7.9999", "> 99.61 (text only)", "about 33.47 (text only)", "0.0383 (512x512, MATLAB)", "about 2^(616 x T) as printed, T rounds", "Table 4, p. 242:15; Table 6, p. 242:19; Conclusion, p. 242:21; Sec. 4.4, p. 242:16", "16 MedPix images. NPCR and UACI are in Figures 8 and 9 only. The conclusion gives 287 Mbps for 512x512; Table 6 gives 52.22 Mbps."],
+            ["Husamuldeen et al. (2025)", "7.9995-7.9999", "99.6024-99.6162", "28.8845-39.4001", "1.8107 (512x512), 0.7914 (256x256)", "2^133120 (128x128 images)", "Table 5, p. 295; Table 2, p. 291; Table 1, p. 291", "Logistic + ResNet-18, four sample images. UACI values are far from 33.4635."],
+        ]
+        base = pd.DataFrame(rows, columns=["Study", "Entropy", "NPCR %", "UACI %", "Time (s)", "Key space", "Source (table, page)", "Note"])
+        st.dataframe(base, hide_index=True, use_container_width=True)
+        st.download_button("Download table (CSV)", base.to_csv(index=False).encode(), "e8_compare.csv", "text/csv")
+        st.caption("Values were checked against the source papers. The studies differ in images, image size, hardware and software, so the comparison is an indication and not a controlled test.")
     with t[3]:
         d = need("e8_platform.csv")
         if d is not None:

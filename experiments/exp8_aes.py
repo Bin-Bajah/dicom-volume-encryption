@@ -1,9 +1,10 @@
-﻿import os
+import os
 os.environ["OMP_NUM_THREADS"] = "1"; os.environ["OPENBLAS_NUM_THREADS"] = "1"; os.environ["MKL_NUM_THREADS"] = "1"
 import sys, time, secrets, zlib, warnings
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 warnings.filterwarnings("ignore")
@@ -28,7 +29,7 @@ timed = [p for p in ids if p.startswith("LIDC")][:2] + [p for p in ids if p.star
 rows = []
 for pid in ids:
     ds = load_dicom_series(str(ROOT / "data" / "selected" / pid)); vol = extract_raw_pixels(ds); S, H, W = vol.shape
-    key, nonce = secrets.token_bytes(32), secrets.token_bytes(12); rng = np.random.default_rng(zlib.crc32(pid.encode()))
+    key, nonce = secrets.token_bytes(32), secrets.token_bytes(12); log_key("E8-AES-GCM", pid, "12-byte nonce", key, nonce); rng = np.random.default_rng(0)
     c0 = aes(vol, key, nonce)
     assert AESGCM(key).decrypt(nonce, AESGCM(key).encrypt(nonce, vol.tobytes(), None), None) == vol.tobytes()
     r = dict(dataset="A" if ds[0].Modality == "CT" else "B", patient=pid, method="AES-256-GCM (raw pixel bytes, tag excluded)",
@@ -43,7 +44,7 @@ for pid in ids:
         r[f"uaci_{name}"] = float(np.mean([(np.abs(c0[i].astype(np.int64) - c1[i].astype(np.int64)) / 65535.0).mean() * 100 for i in range(S)]))
     r["nonce_reuse_note"] = "same key+nonce for both plaintexts in NPCR/UACI test only; prohibited in normal operation"
     if timing_ok and pid in timed:
-        mb = vol.nbytes / 1e6; aead = AESGCM(key); aead.encrypt(nonce, vol.tobytes(), None); te, td = [], []
+        mb = vol.nbytes / 1048576; aead = AESGCM(key); aead.encrypt(nonce, vol.tobytes(), None); te, td = [], []
         for _ in range(10):
             t = time.perf_counter(); ct = aead.encrypt(nonce, vol.tobytes(), None); te.append(time.perf_counter() - t)
             t = time.perf_counter(); aead.decrypt(nonce, ct, None); td.append(time.perf_counter() - t)

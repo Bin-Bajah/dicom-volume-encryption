@@ -1,9 +1,10 @@
-﻿import os
+import os
 os.environ["OMP_NUM_THREADS"] = "1"; os.environ["OPENBLAS_NUM_THREADS"] = "1"; os.environ["MKL_NUM_THREADS"] = "1"
 import sys, time, platform, secrets, ctypes
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 
 class MEM(ctypes.Structure):
@@ -24,8 +25,8 @@ chosen = [p for p in ids if p.startswith("LIDC")][:2] + [p for p in ids if p.sta
 info = dict(cpu=cpu_name(), logical_cpus=os.cpu_count(), ram_gb=ram_gb(), os=platform.platform(), python=platform.python_version(), numpy=np.__version__, threads="1 (OMP/OPENBLAS/MKL)")
 print(info); rows = []
 for pid in chosen:
-    vol = extract_raw_pixels(load_dicom_series(str(ROOT / "data" / "selected" / pid))); mb = vol.nbytes / 1e6
-    K, N = secrets.token_bytes(32), secrets.token_bytes(16)
+    vol = extract_raw_pixels(load_dicom_series(str(ROOT / "data" / "selected" / pid))); mb = vol.nbytes / 1048576
+    K, N = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E7", pid, "volume", K, N)
     c, shp, dty, tag = encrypt_volume(vol, K, N); decrypt_volume(c, K, N, shp, dty, tag)  # warm-up
     te, td = [], []
     for _ in range(10):

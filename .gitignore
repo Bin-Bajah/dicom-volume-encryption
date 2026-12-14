@@ -38,3 +38,11 @@ client_package/data/
 prof.out
 results/
 thesis_data/
+
+results/keys_nonces.csv
+results/xplat/
+backup_before_patch/
+patched/
+
+results_OLD_run1/
+select_out*.txt

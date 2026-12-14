@@ -1,8 +1,9 @@
-﻿import sys, os, secrets, warnings, zlib
+import sys, os, secrets, warnings, zlib
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 warnings.filterwarnings("ignore")
 N_PAIRS, CHI_CRIT, BITS = 10000, 66131.63, 16
@@ -33,11 +34,11 @@ def e2_one(pid):
     from src.dicom_io import load_dicom_series, extract_raw_pixels
     from src.encryption import encrypt_volume, decrypt_volume
     ds = load_dicom_series(str(ROOT / "data" / "selected" / pid)); vol = extract_raw_pixels(ds)
-    K, N = secrets.token_bytes(32), secrets.token_bytes(16)
+    K, N = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E2", pid, "volume", K, N)
     cv, shp, dty, tag = encrypt_volume(vol, K, N); dec = decrypt_volume(cv, K, N, shp, dty, tag)
     assert cv.shape == vol.shape
-    rng = np.random.default_rng(zlib.crc32(pid.encode())); S = vol.shape[0]
-    rnd = np.random.default_rng(12345).integers(0, M, vol.shape, dtype=np.uint16)
+    rng = np.random.default_rng(0); S = vol.shape[0]
+    rnd = np.random.default_rng(0).integers(0, M, vol.shape, dtype=np.uint16)
     r = dict(dataset="A" if ds[0].Modality == "CT" else "B", patient=pid, modality=ds[0].Modality, shape=str(vol.shape), key_nonce="fresh random per volume")
     def ms(name, arr):
         r[name] = float(np.nanmean(arr)); r[name + "_sd"] = float(np.nanstd(arr))

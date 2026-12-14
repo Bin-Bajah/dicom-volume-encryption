@@ -1,7 +1,8 @@
-﻿import sys, os, secrets, time, zlib, copy
+import sys, os, secrets, time, zlib, copy
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd, torch, torch.nn as nn
 from torch.utils.data import TensorDataset, DataLoader
 from scipy.stats import binomtest
@@ -11,7 +12,7 @@ torch.set_num_threads(4)
 D = ROOT / "data" / "datasetD"
 ct = {p.stem: np.load(p) for p in sorted((D / "CT").glob("*.npy"))}; mri = {p.stem: np.load(p) for p in sorted((D / "MRI").glob("*.npy"))}
 assert len(ct) == 40 and len(mri) == 40 and all(v.shape == (16, 64, 64) and v.dtype == np.uint16 for v in list(ct.values()) + list(mri.values()))
-rs = np.random.default_rng(2026)
+rs = np.random.default_rng(0)  # patient-wise split seed
 def split(ids):
     ids = list(ids); rs.shuffle(ids); n = len(ids); a, b = round(0.70 * n), round(0.15 * n); return dict(train=ids[:a], val=ids[a:a + b], test=ids[a + b:])
 sp = {"CT": split(ct), "MRI": split(mri)}
@@ -19,11 +20,12 @@ for s1 in ("train", "val", "test"):
     for s2 in ("train", "val", "test"):
         if s1 < s2: assert not (set(sp["CT"][s1]) | set(sp["MRI"][s1])) & (set(sp["CT"][s2]) | set(sp["MRI"][s2]))
 print("Patient split (CT/MRI each):", {k: len(v) for k, v in sp["CT"].items()}, "- no patient overlap across train/val/test")
-cipher, rand = {}, {}
+cipher, rand = {}, {}; rng_noise = np.random.default_rng(0)  # one stream, drawn in sorted patient order (CT then MRI)
 for d in (ct, mri):
     for pid, v in d.items():
-        cipher[pid] = encrypt_volume(v, secrets.token_bytes(32), secrets.token_bytes(16))[0]
-        rand[pid] = np.random.default_rng(zlib.crc32(pid.encode()) + 777).integers(0, 65536, (16, 64, 64), dtype=np.uint16)
+        K6, N6 = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E6", pid, "dataset D volume", K6, N6)
+        cipher[pid] = encrypt_volume(v, K6, N6)[0]
+        rand[pid] = rng_noise.integers(0, 65536, (16, 64, 64), dtype=np.uint16)
 def X(vols): return torch.from_numpy((np.concatenate(vols).astype(np.float32) / 65535.0)[:, None])
 def make(task):
     out = {}

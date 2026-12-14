@@ -1,9 +1,10 @@
-﻿import os
+import os
 os.environ["OMP_NUM_THREADS"]="1"; os.environ["OPENBLAS_NUM_THREADS"]="1"; os.environ["MKL_NUM_THREADS"]="1"
 import sys, time, secrets, zlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 from skimage.transform import resize
 from src.dicom_io import load_dicom_series
@@ -20,7 +21,7 @@ for pid in pd.read_csv(ROOT/"data"/"selected"/"selected_series.csv").PatientID:
     vol = np.stack([to8(resize(d.pixel_array.astype(np.float64),(256,256),order=1,anti_aliasing=True,preserve_range=True)) for d in ds])
     assert vol.shape==(4,256,256) and vol.dtype==np.uint8
     np.save(OUT/f"{pid}.npy", vol)
-    K,N = secrets.token_bytes(32), secrets.token_bytes(16); rng=np.random.default_rng(zlib.crc32(pid.encode()))
+    K,N = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E8-DatasetC", pid, "volume", K, N); rng=np.random.default_rng(0)
     c0,shp,dty,tag = encrypt_volume(vol,K,N); assert np.array_equal(decrypt_volume(c0,K,N,shp,dty,tag),vol)
     r=dict(dataset="A" if ds[0].Modality=="CT" else "B", patient=pid, shape="4x256x256 uint8", ent_plain=np.mean([ent(v) for v in vol]), ent_cipher=np.mean([ent(c0[i]) for i in range(4)]),
            chi_cipher=np.mean([chi(c0[i]) for i in range(4)]), chi_pass_slices=int(sum(chi(c0[i])<293.25 for i in range(4))))

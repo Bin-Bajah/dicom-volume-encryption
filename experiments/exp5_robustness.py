@@ -1,8 +1,9 @@
-﻿import sys, os, secrets, time, zlib, warnings
+import sys, os, secrets, time, zlib, warnings
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd
 warnings.filterwarnings("ignore")
 
@@ -11,7 +12,7 @@ def e5_one(pid):
     from src.dicom_io import load_dicom_series, extract_raw_pixels
     from src.encryption import encrypt_volume, decrypt_volume_unverified
     ds = load_dicom_series(str(ROOT / "data" / "selected" / pid)); vol = extract_raw_pixels(ds); S, H, W = vol.shape
-    K, N = secrets.token_bytes(32), secrets.token_bytes(16); rng = np.random.default_rng(zlib.crc32(pid.encode()))
+    K, N = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E5", pid, "volume", K, N); rng = np.random.default_rng(0)
     c0, shp, dty, _ = encrypt_volume(vol, K, N); rows = []
     def measure(name, param, cd):
         dec = decrypt_volume_unverified(cd, K, N, shp, dty); ps, ss = [], []

@@ -1,8 +1,9 @@
-﻿import sys, os, secrets, hashlib, tempfile, time, copy
+import sys, os, secrets, hashlib, tempfile, time, copy
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import log_key
 import numpy as np, pandas as pd, pydicom
 from skimage.metrics import structural_similarity as ssim_fn
 
@@ -18,7 +19,7 @@ def run_one(pid):
     ds = load_dicom_series(str(folder))
     vol = extract_raw_pixels(ds)
     orig_native = np.stack([d.pixel_array for d in ds])
-    key, nonce = secrets.token_bytes(32), secrets.token_bytes(16)
+    key, nonce = secrets.token_bytes(32), secrets.token_bytes(16); log_key("E1", pid, "volume", key, nonce)
     r = dict(patient=pid, modality=ds[0].Modality, slices=len(ds), shape=str(orig_native.shape), dtype=str(orig_native.dtype))
     with tempfile.TemporaryDirectory() as td:
         td = Path(td); pkg = td / "p.npz"

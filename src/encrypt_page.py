@@ -3,6 +3,7 @@ import tempfile
 import zipfile
 import secrets
 import io
+import numpy as np
 from pathlib import Path
 
 from src.dicom_io import (
@@ -12,6 +13,12 @@ from src.dicom_io import (
 )
 from src.dicom_package import create_package
 from src.key_derivation import validate_key_nonce
+
+
+def _scale(a):
+    a = a.astype("float64")
+    lo, hi = float(a.min()), float(a.max())
+    return ((a - lo) / (hi - lo) * 255).astype("uint8") if hi > lo else np.zeros(a.shape, "uint8")
 
 
 def render():
@@ -132,6 +139,12 @@ def render():
 
                 package_bytes = package_path.read_bytes()
 
+            with np.load(io.BytesIO(package_bytes), allow_pickle=False) as pkg:
+                cipher = pkg["cipher_volume"]
+            idx = [0, len(volume) // 2, len(volume) - 1]
+            st.session_state["plain_cipher_pairs"] = [
+                (i, _scale(volume[i]), _scale(cipher[i])) for i in idx
+            ]
             st.session_state["encrypted_package"] = package_bytes
             st.session_state["encryption_nonce"] = nonce
 
@@ -152,4 +165,13 @@ def render():
         )
 
         st.success("Encrypted package is ready for download.")
+
+        pairs = st.session_state.get("plain_cipher_pairs")
+        if pairs:
+            st.subheader("Plain and Cipher Slices")
+            for i, plain, cip in pairs:
+                a, b = st.columns(2)
+                a.image(plain, caption=f"Plain slice {i + 1}", use_container_width=True)
+                b.image(cip, caption=f"Cipher slice {i + 1}", use_container_width=True)
+            st.caption("Display scaling only.")
         st.caption("Keep your master key separately. It is not included in the package.")
