@@ -46,3 +46,6 @@ patched/
 
 results_OLD_run1/
 select_out*.txt
+
+client_package/
+client_package.zip
