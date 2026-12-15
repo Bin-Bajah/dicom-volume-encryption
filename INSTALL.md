@@ -1,31 +1,85 @@
-﻿# Installation guide (Windows 10/11)
+# Installation (repository)
 
-**You need:** about 2 GB free disk space, an internet connection for the first setup, and Python 3.11.
+DICOM volume encryption with a Rubik's-cube scheme. Windows 11, PowerShell, Python 3.12.10 (3.12 required).
 
-## 1. Install Python 3.11 (one time)
-1. Download Python 3.11.9 from https://www.python.org/downloads/release/python-3119/ (Windows installer, 64-bit).
-2. Run it and tick **"Add python.exe to PATH"** on the first screen, then click Install Now.
+## 1. Clone
 
-## 2. Get the project
-Open https://github.com/Bin-Bajah/ton-iot-mrmr-pca-ids, click **Code > Download ZIP**, then right-click the ZIP and choose **Extract All**. Put the folder somewhere simple, for example `C:\ton-iot`. Avoid synced folders such as OneDrive.
+```powershell
+git clone https://github.com/Bin-Bajah/dicom-volume-encryption.git
+cd dicom-volume-encryption
+```
 
-## 3. Install (one time, about 5 to 15 minutes)
-Double-click **setup.bat**. It creates a private Python environment and installs the pinned packages (including a CPU-only PyTorch, about 200 MB). Wait for "Setup complete".
+## 2. Environment
 
-## 4. Start the dashboard
-Double-click **run_dashboard.bat**. A window opens and your browser shows the dashboard at http://localhost:8501. Keep the window open while you use it; close it to stop.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-## 5. Try it
-- Pages 1 to 6 and 7 to 9 read the saved results, so they work immediately.
-- On **New Traffic Prediction**, choose binary or multiclass and upload `sample_data/sample_traffic.csv`, or any raw ToN-IoT network CSV.
-- **Results Export** downloads all tables, charts and statistics as a ZIP.
+`requirements.txt` includes the CPU build of PyTorch (about 1 GB download). Use a short path, outside OneDrive.
 
-## Troubleshooting
-- "Python 3.11 is required": install it as in step 1 and run setup.bat again. Make sure PATH was ticked.
-- Windows SmartScreen warns about the .bat file: click More info, then Run anyway.
-- The browser does not open: open http://localhost:8501 yourself.
-- Port busy: close other dashboard windows, or run `venv\Scripts\python.exe -m streamlit run app.py --server.port 8502`.
-- Setup fails during download: check the connection and run setup.bat again; it resumes.
+## 3. Start the application
 
-## Re-running experiments (optional)
-Not needed to use the dashboard. See README.md; full runs take hours.
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+It opens at http://localhost:8501. If the port is busy, add `--server.port 8502`.
+
+## 4. First test
+
+1. Key Management: generate a key and download it. Keep it; it is the only way to decrypt.
+2. Encrypt: upload a ZIP with one DICOM series (at least 16 slices, 16-bit) and download the `.npz` package.
+3. Decrypt: upload the package and the key, optionally the original ZIP for the SHA-256 check, and download the restored ZIP.
+
+Nothing is saved on disk by the application. The key, package and restored ZIP are browser downloads. A wrong key must give an integrity error. Passing tests do not prove security.
+
+## 5. Data download (optional)
+
+The thesis data are public, de-identified TCIA images: LIDC-IDRI (CT) and Duke-Breast-Cancer-MRI (MRI). They are not stored in this repository. Citations and terms are in `DATA_LICENSE.md`. Use the data for non-commercial research only and do not try to identify any participant.
+
+Both scripts use the `idc-index` package (`from idc_index import IDCClient`). It is pinned in `requirements.txt` (`idc-index==0.13.5`, `idc-index-data==25.0.5`), so `pip install -r requirements.txt` already installs it.
+
+Run all commands from the project root, with the virtual environment active.
+
+### 5.1 MRI (Dataset D)
+
+Preview the candidate patients without downloading:
+
+```powershell
+python src/build_dataset_d3.py --plan
+```
+
+Download, validate, and rebuild `data/datasetD`:
+
+```powershell
+python src/build_dataset_d3.py
+```
+
+This writes `results/datasetD_series.csv`. Series with fewer than 16 slices, or that are not 512x512 16-bit, are skipped. The script also needs `selected_series.csv` (the Dataset A/B patients), which it always includes.
+
+### 5.2 CT
+
+```powershell
+python src/download_select_ct.py
+```
+
+Raw downloads go to `C:\IDC\batch_ct`. The script processes the next nine patients in collection order and prints the number accepted and rejected.
+
+### 5.3 Notes
+
+- Downloads can be large and slow. Run them on a stable connection.
+- Raw downloads are excluded from git (`data/raw` in `.gitignore`).
+- Not verified: the final folder layout under `data\`. Confirm after one clean run.
+
+## 6. Repeating the experiments (optional)
+
+Run from the project root, in this order. Each writes a result file into `results`. Keys are random, so numbers differ slightly between runs.
+
+```powershell
+foreach ($e in "exp1_lossless","exp2_statistics","exp3_differential","exp4_key","exp5_robustness","exp6_attack","exp7_time","exp8_aes","exp8_datasetC") { .\.venv\Scripts\python.exe "experiments\$e.py" }
+python pool_slices.py
+```
+
+E6 is the longest run. Close other programs during E7 (timing). Keys and nonces are logged to `results\keys_nonces.csv`, which is private and not in git.
